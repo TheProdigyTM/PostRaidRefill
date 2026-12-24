@@ -1,0 +1,153 @@
+using System.Reflection;
+using System.Text.Json;
+using HarmonyLib;
+using SPTarkov.Common.Models.Logging;
+using SPTarkov.DI.Annotations;
+using SPTarkov.Reflection.Patching;
+using SPTarkov.Server.Core.DI;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Eft.Profile;
+using SPTarkov.Server.Core.Models.Spt.Mod;
+using SPTarkov.Server.Core.Services.InRaid;
+using Version = SemanticVersioning.Version;
+using Range = SemanticVersioning.Range;
+
+namespace PostRaidRefill;
+
+public sealed record PostRaidRefillMetadata : IModMetadata
+{
+    public string ModGuid { get; init; } = "com.theprodigalgoob.postraidrefill";
+    public string Name { get; init; } = "Goob's Post-Raid Refill";
+    public string Author { get; init; } = "TheProdigalGoob";
+    public List<string> Contributors { get; init; } = [];
+    public Version Version { get; init; } = new("1.0.0");
+    public Range SptVersion { get; init; } = new("~5.0.0");
+    public bool HasPrepatcher { get; init; }
+    public List<string> Incompatibilities { get; init; } = [];
+    public Dictionary<string, Range> ModDependencies { get; init; } = [];
+    public string? Url { get; init; } = "https://github.com/TheProdigyTM/PostRaidRefill";
+    public string License { get; init; } = "MIT";
+}
+
+public sealed class RefillConfig
+{
+    /// <summary>Master switch.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>How full energy and hydration are topped up to after a raid, as a percent of the maximum. 100 = full.
+    /// It only ever raises them: if you are already above this, nothing changes.</summary>
+    public double RefillPercent { get; set; } = 100;
+
+    /// <summary>Top up after a raid you survived (extracted).</summary>
+    public bool RefillOnSurvive { get; set; } = true;
+
+    /// <summary>Top up after a raid you died in (or got left behind in).</summary>
+    public bool RefillOnDeath { get; set; } = true;
+
+    /// <summary>Also top up when a raid ends in a transit to another map. Off by default: a transit is still the same raid chain.</summary>
+    public bool RefillOnTransit { get; set; } = false;
+
+    /// <summary>Write a line to the server log every time somebody is topped up.</summary>
+    public bool LogRefills { get; set; } = true;
+}
+
+/// <summary>Runs right after the server has merged a finished raid into the player's PMC profile, and tops up energy and hydration.</summary>
+public sealed class RefillPatch : AbstractPatch
+{
+    internal static RefillConfig Config = new();
+    internal static ISptLogger<Plugin>? Log;
+
+    protected override MethodBase? GetTargetMethod() =>
+        AccessTools.Method(typeof(LocationLifecycleService), "HandlePostRaidPmc");
+
+    [PatchPostfix]
+    public static void Postfix(SptProfile fullServerProfile, bool isDead, bool isTransfer)
+    {
+        try
+        {
+            var c = Config;
+            if (!c.Enabled) return;
+            if (isTransfer && !c.RefillOnTransit) return;
+            if (isDead && !c.RefillOnDeath) return;
+            if (!isDead && !c.RefillOnSurvive) return;
+
+            var pmc = fullServerProfile?.CharacterData?.PmcData;
+            var health = pmc?.Health;
+            if (health == null) return;
+
+            var pct = Math.Clamp(c.RefillPercent, 0, 100);
+            var e = Raise(health.Energy, pct);
+            var h = Raise(health.Hydration, pct);
+            if (c.LogRefills && (e || h))
+                Log?.Info($"[PostRaidRefill] Topped up {pmc!.Info?.Nickname ?? "a player"}: {(e ? "energy" : "")}{(e && h ? " and " : "")}{(h ? "hydration" : "")} to {pct:0}%.");
+        }
+        catch (Exception ex)
+        {
+            Log?.Warning($"[PostRaidRefill] Could not top up after the raid: {ex.Message}");
+        }
+    }
+
+    private static bool Raise(CurrentMinMax? value, double pct)
+    {
+        if (value == null) return false;
+        var max = Convert.ToDouble(value.Maximum);
+        if (max <= 0) return false;
+        var target = max * pct / 100.0;
+        if (Convert.ToDouble(value.Current) >= target) return false;
+        value.Current = target;
+        return true;
+    }
+}
+
+[Injectable(TypePriority = OnLoadOrder.PostLoad + 1)]
+public sealed class Plugin(ISptLogger<Plugin> logger) : IOnLoad
+{
+    private static readonly JsonSerializerOptions ReadOpts = new()
+    {
+        ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, PropertyNameCaseInsensitive = true
+    };
+
+    public Task OnLoadAsync(CancellationToken cancellationToken)
+    {
+        var modPath = System.IO.Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? ".";
+        var cfgDir = System.IO.Path.Combine(modPath, "config");
+        Directory.CreateDirectory(cfgDir);
+        var cfgPath = System.IO.Path.Combine(cfgDir, "config.json");
+
+        var cfg = new RefillConfig();
+        if (!File.Exists(cfgPath))
+        {
+            try
+            {
+                File.WriteAllText(cfgPath, JsonSerializer.Serialize(cfg, new JsonSerializerOptions { WriteIndented = true }));
+                logger.Info("[PostRaidRefill] Wrote a default config/config.json.");
+            }
+            catch (Exception ex) { logger.Warning($"[PostRaidRefill] Could not write config.json: {ex.Message}"); }
+        }
+        else
+        {
+            try { cfg = JsonSerializer.Deserialize<RefillConfig>(File.ReadAllText(cfgPath), ReadOpts) ?? cfg; }
+            catch (Exception ex) { logger.Error($"[PostRaidRefill] config.json is broken, using defaults: {ex.Message}"); }
+        }
+
+        if (!cfg.Enabled)
+        {
+            logger.Info("[PostRaidRefill] Disabled in config.json.");
+            return Task.CompletedTask;
+        }
+
+        RefillPatch.Config = cfg;
+        RefillPatch.Log = logger;
+        try
+        {
+            new RefillPatch().Enable();
+            logger.Info($"[PostRaidRefill] Loaded. Energy and hydration are topped up to {Math.Clamp(cfg.RefillPercent, 0, 100):0}% after every raid" +
+                        $"{(cfg.RefillOnDeath ? "" : " you survive")}{(cfg.RefillOnSurvive ? "" : " you die in")}.");
+        }
+        catch (Exception ex)
+        {
+            logger.Error($"[PostRaidRefill] Could not hook the end of raid, nothing will be refilled: {ex.Message}");
+        }
+        return Task.CompletedTask;
+    }
+}

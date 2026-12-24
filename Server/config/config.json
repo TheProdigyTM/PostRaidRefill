@@ -1,0 +1,8 @@
+{
+  "Enabled": true,
+  "RefillPercent": 100,
+  "RefillOnSurvive": true,
+  "RefillOnDeath": true,
+  "RefillOnTransit": false,
+  "LogRefills": true
+}
