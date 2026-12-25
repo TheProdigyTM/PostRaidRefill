@@ -1,6 +1,7 @@
 {
   "Enabled": true,
-  "RefillPercent": 100,
+  "RefillEnergyPercent": 100,
+  "RefillHydrationPercent": 100,
   "RefillOnSurvive": true,
   "RefillOnDeath": true,
   "RefillOnTransit": false,

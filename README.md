@@ -3,8 +3,9 @@
 Nobody forgets to eat or drink after a raid anymore. When a raid ends, the server tops up your energy and hydration, whether you extracted or died.
 
 - **Server only.** Nothing for your players to install.
-- **Configurable.** Top up to 100% or any percent, survive only, death only, or both.
+- **Configurable.** Set energy and hydration separately (full water, half food, whatever you like), survive only, death only, or both.
 - It only ever raises energy and hydration, it never lowers them.
+- **PMC raids only.** Scavs are not touched. The game resets your scav's food, water and health by itself after every scav raid.
 - Does not touch health or the Therapist screen.
 - Works on SPT 5.0 (`~5.0.0`). Server side only, so it is safe with Fika.
 
@@ -14,7 +15,8 @@ Nobody forgets to eat or drink after a raid anymore. When a raid ends, the serve
 
 ## Config (`config\config.json`)
 - `Enabled`: master switch.
-- `RefillPercent`: how full to top up to, 0 to 100. Default 100.
+- `RefillEnergyPercent` / `RefillHydrationPercent`: how full to top each one up to, 0 to 100. Default 100 for both. It is a percent of the maximum, so it also works if another mod changed your max energy or hydration.
+- Coming from 1.0.0? An old `RefillPercent` line still works and counts for both until you add the two new ones.
 - `RefillOnSurvive` / `RefillOnDeath`: which raid endings count. Both on by default.
 - `RefillOnTransit`: also top up when a raid ends in a transit. Off by default.
 - `LogRefills`: log a line for every top-up.

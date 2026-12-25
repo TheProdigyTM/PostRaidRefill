@@ -20,7 +20,7 @@ public sealed record PostRaidRefillMetadata : IModMetadata
     public string Name { get; init; } = "Goob's Post-Raid Refill";
     public string Author { get; init; } = "TheProdigalGoob";
     public List<string> Contributors { get; init; } = [];
-    public Version Version { get; init; } = new("1.0.0");
+    public Version Version { get; init; } = new("1.1.0");
     public Range SptVersion { get; init; } = new("~5.0.0");
     public bool HasPrepatcher { get; init; }
     public List<string> Incompatibilities { get; init; } = [];
@@ -34,9 +34,16 @@ public sealed class RefillConfig
     /// <summary>Master switch.</summary>
     public bool Enabled { get; set; } = true;
 
-    /// <summary>How full energy and hydration are topped up to after a raid, as a percent of the maximum. 100 = full.
-    /// It only ever raises them: if you are already above this, nothing changes.</summary>
-    public double RefillPercent { get; set; } = 100;
+    /// <summary>How full energy is topped up to after a raid, as a percent of its maximum. 100 = full.
+    /// It only ever raises it: if you are already above this, nothing changes.</summary>
+    public double RefillEnergyPercent { get; set; } = 100;
+
+    /// <summary>Same as RefillEnergyPercent, but for hydration. Set the two separately if you want, say, full water but only half food.</summary>
+    public double RefillHydrationPercent { get; set; } = 100;
+
+    /// <summary>Old 1.0.0 setting (one value for both). Only read if an old config.json still has it and the two new settings are missing. Never written.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? RefillPercent { get; set; }
 
     /// <summary>Top up after a raid you survived (extracted).</summary>
     public bool RefillOnSurvive { get; set; } = true;
@@ -75,11 +82,15 @@ public sealed class RefillPatch : AbstractPatch
             var health = pmc?.Health;
             if (health == null) return;
 
-            var pct = Math.Clamp(c.RefillPercent, 0, 100);
-            var e = Raise(health.Energy, pct);
-            var h = Raise(health.Hydration, pct);
+            var ePct = Math.Clamp(c.RefillEnergyPercent, 0, 100);
+            var hPct = Math.Clamp(c.RefillHydrationPercent, 0, 100);
+            var e = Raise(health.Energy, ePct);
+            var h = Raise(health.Hydration, hPct);
             if (c.LogRefills && (e || h))
-                Log?.Info($"[PostRaidRefill] Topped up {pmc!.Info?.Nickname ?? "a player"}: {(e ? "energy" : "")}{(e && h ? " and " : "")}{(h ? "hydration" : "")} to {pct:0}%.");
+            {
+                var what = e && h ? $"energy to {ePct:0}% and hydration to {hPct:0}%" : e ? $"energy to {ePct:0}%" : $"hydration to {hPct:0}%";
+                Log?.Info($"[PostRaidRefill] Topped up {pmc!.Info?.Nickname ?? "a player"}: {what}.");
+            }
         }
         catch (Exception ex)
         {
@@ -126,7 +137,19 @@ public sealed class Plugin(ISptLogger<Plugin> logger) : IOnLoad
         }
         else
         {
-            try { cfg = JsonSerializer.Deserialize<RefillConfig>(File.ReadAllText(cfgPath), ReadOpts) ?? cfg; }
+            try
+            {
+                var text = File.ReadAllText(cfgPath);
+                cfg = JsonSerializer.Deserialize<RefillConfig>(text, ReadOpts) ?? cfg;
+                // An old 1.0.0 config only has RefillPercent: use it for both until the new settings are added.
+                if (cfg.RefillPercent is double legacy)
+                {
+                    using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+                    bool Has(string n) => doc.RootElement.EnumerateObject().Any(p => string.Equals(p.Name, n, StringComparison.OrdinalIgnoreCase));
+                    if (!Has("RefillEnergyPercent")) cfg.RefillEnergyPercent = legacy;
+                    if (!Has("RefillHydrationPercent")) cfg.RefillHydrationPercent = legacy;
+                }
+            }
             catch (Exception ex) { logger.Error($"[PostRaidRefill] config.json is broken, using defaults: {ex.Message}"); }
         }
 
@@ -141,7 +164,7 @@ public sealed class Plugin(ISptLogger<Plugin> logger) : IOnLoad
         try
         {
             new RefillPatch().Enable();
-            logger.Info($"[PostRaidRefill] Loaded. Energy and hydration are topped up to {Math.Clamp(cfg.RefillPercent, 0, 100):0}% after every raid" +
+            logger.Info($"[PostRaidRefill] Loaded. Energy is topped up to {Math.Clamp(cfg.RefillEnergyPercent, 0, 100):0}% and hydration to {Math.Clamp(cfg.RefillHydrationPercent, 0, 100):0}% after every raid" +
                         $"{(cfg.RefillOnDeath ? "" : " you survive")}{(cfg.RefillOnSurvive ? "" : " you die in")}.");
         }
         catch (Exception ex)
