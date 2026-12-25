@@ -30,5 +30,9 @@ The idea comes from TKMaida's *Post-Raid Healing Tweaks* (PostRaidResources, MIT
 ## Building from source
 Install the .NET 10 SDK and run `BUILD.bat`. It references the DLLs from `D:\SPT 5.0` (or pass your own SPT path). Nothing is copied into the game folder.
 
+## Questions, bugs, ideas?
+Join the Goob's Workshop Discord: https://discord.gg/S4J2jrF7q2
+All my mods are free. Bug reports and requests are welcome there.
+
 ## License
 MIT.
