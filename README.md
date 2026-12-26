@@ -7,7 +7,7 @@ Nobody forgets to eat or drink after a raid anymore. Two ways to use it, pick on
 
 - **Configurable.** Set energy and hydration separately, survive only, death only, or both.
 - It only ever raises energy and hydration, it never lowers them.
-- **PMC raids only.** Scavs are not touched. The game resets your scav's food, water and health by itself after every scav raid.
+- **PMC raids and Scavs.** The refill after a raid is for your PMC. A Scav's food, water and health are reset by the game after every Scav raid. New in 1.3.0: a fresh Scav now starts with full Energy and Hydration, and you can set a higher Scav maximum (see `ScavEnergyMax` / `ScavHydrationMax`). The game normally spawns a new Scav at 100.
 - Works on SPT 5.0 (`~5.0.0`) and with Fika.
 
 ## Install
@@ -25,6 +25,8 @@ Nobody forgets to eat or drink after a raid anymore. Two ways to use it, pick on
 - `RefillOnSurvive` / `RefillOnDeath`: which raid endings count for the free top-up. Both on by default.
 - `RefillOnTransit`: also top up when a raid ends in a transit. Off by default.
 - `LogRefills`: log a line for every refill.
+- `FillScavOnCreate`: when a new Scav profile is made, fill its Energy and Hydration to its maximum. On by default. It only does something when the maximum is above 100, since the game spawns a new Scav at 100.
+- `ScavEnergyMax` / `ScavHydrationMax`: set the maximum Energy and Hydration of every new Scav, and start it full. `0` (default) leaves the maximum alone. Example: set both to `1000` to match a 1000 PMC maximum. Works on its own, no other mod needed.
 
 ### Example: paid refill only
 ```

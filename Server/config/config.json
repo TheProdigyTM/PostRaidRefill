@@ -9,5 +9,8 @@
   "AutoRefill": true,
   "TherapistRefill": false,
   "EnergyPointPrice": 0,
-  "HydrationPointPrice": 0
+  "HydrationPointPrice": 0,
+  "FillScavOnCreate": true,
+  "ScavEnergyMax": 0,
+  "ScavHydrationMax": 0
 }

@@ -25,7 +25,7 @@ public sealed record PostRaidRefillMetadata : IModMetadata
     public string Name { get; init; } = "Goob's Post-Raid Refill";
     public string Author { get; init; } = "TheProdigalGoob";
     public List<string> Contributors { get; init; } = [];
-    public Version Version { get; init; } = new("1.2.0");
+    public Version Version { get; init; } = new("1.3.0");
     public Range SptVersion { get; init; } = new("~5.0.0");
     public bool HasPrepatcher { get; init; }
     public List<string> Incompatibilities { get; init; } = [];
@@ -73,6 +73,74 @@ public sealed class RefillConfig
 
     /// <summary>Roubles per hydration point at Therapist (before her loyalty discount). 0 = free. Only used when TherapistRefill is on.</summary>
     public int HydrationPointPrice { get; set; } = 0;
+
+    /// <summary>1.3.0: when a fresh Scav profile is made, fill its Energy and Hydration to its maximum. The game always spawns a new Scav at 100, so this matters when the maximum is higher (ScavEnergyMax / ScavHydrationMax). Does nothing when the maximum is already 100.</summary>
+    public bool FillScavOnCreate { get; set; } = true;
+
+    /// <summary>1.3.0: set a new Scav's Energy maximum (and fill it) to this value. 0 = leave the maximum alone. Use it when you want Scavs to match a raised PMC maximum.</summary>
+    public int ScavEnergyMax { get; set; } = 0;
+
+    /// <summary>1.3.0: same as ScavEnergyMax, for Hydration. 0 = leave alone.</summary>
+    public int ScavHydrationMax { get; set; } = 0;
+}
+
+/// <summary>
+/// 1.3.0: runs right after the server builds a fresh player Scav profile. Optionally sets the Scav's Energy and Hydration maximum
+/// (ScavEnergyMax / ScavHydrationMax), then fills both to the profile's maximum so the Scav starts full.
+/// </summary>
+public sealed class ScavFillPatch
+{
+    internal static RefillConfig Config = new();
+    internal static ISptLogger<Plugin>? Log;
+
+    public static void Enable()
+    {
+        var target = AccessTools.Method(typeof(SPTarkov.Server.Core.Generators.Bot.PlayerScavGenerator), "Generate")
+                     ?? throw new InvalidOperationException("PlayerScavGenerator.Generate was not found in this game version");
+        var post = new HarmonyMethod(typeof(ScavFillPatch).GetMethod(nameof(Postfix))!) { priority = Priority.Last };
+        new Harmony("com.theprodigalgoob.postraidrefill.scav").Patch(target, postfix: post);
+    }
+
+    public static void Postfix(PmcData __result) => Apply(__result);
+
+    private static void Apply(PmcData? __result)
+    {
+        try
+        {
+            var c = Config;
+            if (!c.Enabled || !c.FillScavOnCreate) return;
+            var health = __result?.Health;
+            if (health == null) return;
+
+            var energyBefore = health.Energy == null ? 0 : Convert.ToDouble(health.Energy.Current);
+            var hydrationBefore = health.Hydration == null ? 0 : Convert.ToDouble(health.Hydration.Current);
+            if (c.ScavEnergyMax > 0 && health.Energy != null) health.Energy.Maximum = c.ScavEnergyMax;
+            if (c.ScavHydrationMax > 0 && health.Hydration != null) health.Hydration.Maximum = c.ScavHydrationMax;
+            var e = Fill(health.Energy);
+            var h = Fill(health.Hydration);
+            if (c.LogRefills)
+            {
+                var eMax = health.Energy == null ? 0 : Convert.ToDouble(health.Energy.Maximum);
+                var hMax = health.Hydration == null ? 0 : Convert.ToDouble(health.Hydration.Maximum);
+                Log?.Info(e || h
+                    ? $"[PostRaidRefill] New Scav profile: energy {energyBefore:0} -> {eMax:0}, hydration {hydrationBefore:0} -> {hMax:0}."
+                    : $"[PostRaidRefill] New Scav profile: energy {energyBefore:0}/{eMax:0}, hydration {hydrationBefore:0}/{hMax:0} (already full, nothing to do).");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log?.Warning($"[PostRaidRefill] Could not fill the new Scav's bars: {ex.Message}");
+        }
+    }
+
+    private static bool Fill(CurrentMinMax? value)
+    {
+        if (value == null) return false;
+        var max = Convert.ToDouble(value.Maximum);
+        if (max <= 0 || Convert.ToDouble(value.Current) >= max) return false;
+        value.Current = max;
+        return true;
+    }
 }
 
 /// <summary>Runs right after the server has merged a finished raid into the player's PMC profile, and tops up energy and hydration.</summary>
@@ -243,6 +311,21 @@ public sealed class Plugin(ISptLogger<Plugin> logger, GlobalTable globalTable) :
         RefillPatch.Log = logger;
         TherapistPatch.Config = cfg;
         TherapistPatch.Log = logger;
+        ScavFillPatch.Config = cfg;
+        ScavFillPatch.Log = logger;
+
+        if (cfg.FillScavOnCreate)
+        {
+            try
+            {
+                ScavFillPatch.Enable();
+                logger.Info("[PostRaidRefill] Scav fill is ON: a new Scav profile starts with Energy and Hydration at its maximum (matters when SVM or another mod raised the Scav maximums).");
+            }
+            catch (Exception ex)
+            {
+                logger.Error($"[PostRaidRefill] Could not set up the Scav fill: {ex.Message}");
+            }
+        }
 
         if (cfg.TherapistRefill)
         {
