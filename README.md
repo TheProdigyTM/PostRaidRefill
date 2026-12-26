@@ -24,15 +24,15 @@ Nobody forgets to eat or drink after a raid anymore. When a raid ends, the serve
 ## Planned
 An optional paid heal on the post-raid screen is being tested for a future update. It is not guaranteed and may not make it. The free refill stays as it is either way.
 
+## 💬 Join the Discord
+
+Found a bug? Got an idea? Want to yell at the bots? Come hang out in Goob's Workshop, where I take requests and break things on purpose: https://discord.gg/S4J2jrF7q2
+
 ## Credits
 The idea comes from TKMaida's *Post-Raid Healing Tweaks* (PostRaidResources, MIT), which adds paid energy and hydration treatment to Therapist's post-raid screen. This mod is a separate, from-scratch 5.0 server mod that simply refills for free, and no code was taken from the original. Thanks to TKMaida for the idea.
 
 ## Building from source
 Install the .NET 10 SDK and run `BUILD.bat`. It references the DLLs from `D:\SPT 5.0` (or pass your own SPT path). Nothing is copied into the game folder.
-
-## Questions, bugs, ideas?
-Join the Goob's Workshop Discord: https://discord.gg/S4J2jrF7q2
-All my mods are free. Bug reports and requests are welcome there.
 
 ## License
 MIT.
