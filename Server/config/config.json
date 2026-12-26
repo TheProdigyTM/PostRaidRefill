@@ -5,5 +5,9 @@
   "RefillOnSurvive": true,
   "RefillOnDeath": true,
   "RefillOnTransit": false,
-  "LogRefills": true
+  "LogRefills": true,
+  "AutoRefill": true,
+  "TherapistRefill": false,
+  "EnergyPointPrice": 0,
+  "HydrationPointPrice": 0
 }

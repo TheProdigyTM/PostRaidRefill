@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <OutputType>Library</OutputType>
+    <AssemblyName>PostRaidRefill.Client</AssemblyName>
+    <RootNamespace>PostRaidRefill.Client</RootNamespace>
+    <Version>0.0.2</Version>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Game folder is only READ for references. Nothing is ever copied into it by this project. -->
+    <SptDir Condition="'$(SptDir)' == ''">D:\SPT 5.0</SptDir>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS8618;CS8625;CS8600;CS8602;CS8604;CS0108;CS0114</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx.Core"><HintPath>$(SptDir)\BepInEx\core\BepInEx.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="BepInEx.Unity.IL2CPP"><HintPath>$(SptDir)\BepInEx\core\BepInEx.Unity.IL2CPP.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Runtime"><HintPath>$(SptDir)\BepInEx\core\Il2CppInterop.Runtime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Common"><HintPath>$(SptDir)\BepInEx\core\Il2CppInterop.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(SptDir)\BepInEx\core\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <!-- All IL2CPP game/unity wrapper assemblies -->
+    <Reference Include="$(SptDir)\BepInEx\interop\*.dll"><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <!-- Builds a clean zip inside Client\bin. Nothing is copied into any game folder. -->
+  <Target Name="PackageZip" AfterTargets="Build">
+    <PropertyGroup>
+      <ZipFilePath>$(ProjectDir)bin\PostRaidRefill.Client.zip</ZipFilePath>
+      <TempPackageDir>$(ProjectDir)obj\Package</TempPackageDir>
+    </PropertyGroup>
+    <RemoveDir Directories="$(TempPackageDir)" />
+    <MakeDir Directories="$(ProjectDir)bin" />
+    <MakeDir Directories="$(TempPackageDir)\BepInEx\plugins\PostRaidRefill" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(TempPackageDir)\BepInEx\plugins\PostRaidRefill" />
+    <ZipDirectory SourceDirectory="$(TempPackageDir)" DestinationFile="$(ZipFilePath)" Overwrite="true" />
+    <RemoveDir Directories="$(TempPackageDir)" />
+    <Message Text="--- Post-Raid Refill client packaged at: $(ZipFilePath) ---" Importance="high" />
+  </Target>
+
+</Project>
