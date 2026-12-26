@@ -5,6 +5,7 @@
 - New settings: `ScavEnergyMax` and `ScavHydrationMax`. Set a number and every new Scav gets that maximum and starts full. `0` (default) leaves the maximum alone, so nothing changes unless you want it to.
 - New setting: `FillScavOnCreate` (on by default). Set it to `false` to turn all of the Scav stuff off.
 - Tested on every ending: survived, run-through, died and left. All four gave a full Scav.
+- Client plugin: no code changes, only the version number was bumped to 1.3.0 so it matches the server (the sp-mod checker wants both to match).
 - How we figured it out (the nerdy bit): our first try filled the Scav "to its own maximum", but SVM raises the maximum later than we ran, so the fill saw a maximum of 100 and did nothing (log said "already full"). Chasing SVM's timing was a mess, so we set the maximum ourselves and fill it in the same step. No dependency on any other mod's timing, and it works with SVM's Scav stats turned off. We also tried a second hook after SVM, and the log proved it never fired, so we deleted it. Fewer moving parts.
 
 ## 1.2.0
