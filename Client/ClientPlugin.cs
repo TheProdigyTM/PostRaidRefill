@@ -14,7 +14,7 @@ namespace PostRaidRefill.Client
     // The game already has Energy and Hydration treatment classes, but they are not in the list of treatments the
     // Therapist screen shows (HealthTreatmentServiceView.PossibleHealthFactors). This plugin adds them to that list.
     // What they cost comes from the server (HealPrice settings), which the server mod sets.
-    [BepInPlugin("com.theprodigalgoob.postraidrefill.client", "Goob's Post-Raid Refill (client)", "0.0.2")]
+    [BepInPlugin("com.theprodigalgoob.postraidrefill", "Goob's Post-Raid Refill (client)", "1.2.0")]
     public class ClientPlugin : BasePlugin
     {
         internal static ManualLogSource Logger;
